@@ -1,0 +1,5 @@
+[polygon]
+chainlink_feed = "0xAB594600376Ec9fD91F8e885dADF0CE036862dE0"
+
+[amoy]
+chainlink_feed = "0x001382149eBa3441043c1c9962aB6d963432c2A5"

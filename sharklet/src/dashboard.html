@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sharklet Live</title>
+<style>
+:root{--bg:#0a0d10;--card:#0d1117;--border:#1a2028;--text:#d4d4d4;--muted:#666;--green:#4caf50;--blue:#4facfe;--yellow:#ffc107;--red:#ff5c5c}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:1.5rem}
+.container{max-width:1200px;margin:0 auto}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.2rem;flex-wrap:wrap;gap:1rem}
+.header h1{font-size:1.75rem;background:linear-gradient(135deg,#4facfe,#00f2fe);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.badge{display:flex;align-items:center;gap:.5rem;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:.35rem 1rem;font-size:.8rem}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:p 1.5s infinite}@keyframes p{50%{opacity:.35}}
+.actions{display:flex;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap}
+.btn{background:#132;border:1px solid var(--border);color:var(--blue);padding:.45rem 1rem;border-radius:8px;text-decoration:none;font-size:.8rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:1rem}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem;text-align:center}
+.stat .label{font-size:.6rem;text-transform:uppercase;color:var(--muted)}.stat .value{font-size:1.35rem;font-weight:700;margin-top:.2rem}
+.green{color:var(--green)}.blue{color:var(--blue)}.yellow{color:var(--yellow)}.red{color:var(--red)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.1rem;margin-bottom:1rem}
+.card h3{font-size:.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:.8rem}
+table{width:100%;border-collapse:collapse;font-size:.75rem}th{text-align:left;color:var(--muted);padding:.4rem;border-bottom:1px solid var(--border)}
+td{padding:.4rem;border-bottom:1px solid var(--border);color:#888}footer{text-align:center;color:#444;font-size:.65rem;margin-top:1rem}
+</style></head><body>
+<div class="container">
+<div class="header"><div><h1>Sharklet</h1><div style="color:#666;font-size:.85rem">Polygon flash arb</div></div>
+<div class="badge"><span class="dot"></span><span id="statusText">Hunting</span><span style="color:#555">·</span><span id="uptime" style="color:#555">00:00:00</span></div></div>
+<div class="actions">
+<a class="btn" href="/api/export/trades" download="trades.csv">Export CSV</a>
+<a class="btn" href="/api/stats" target="_blank">Stats JSON</a>
+<a class="btn" href="/health" target="_blank">Health</a>
+</div>
+<div class="stats">
+<div class="stat"><div class="label">Today PnL</div><div class="value green" id="today">$0.00</div></div>
+<div class="stat"><div class="label">Total PnL</div><div class="value blue" id="total">$0.00</div></div>
+<div class="stat"><div class="label">Trades</div><div class="value" id="trades">0</div></div>
+<div class="stat"><div class="label">Success</div><div class="value yellow" id="rate">0%</div></div>
+<div class="stat"><div class="label">Wallet</div><div class="value" id="wallet">$0</div></div>
+<div class="stat"><div class="label">Mode</div><div class="value" id="mode">—</div></div>
+</div>
+<div class="card"><h3>Live opportunities</h3>
+<table><thead><tr><th>Pair</th><th>Route</th><th>Spread</th><th>Size</th><th>Pred net</th><th>Status</th></tr></thead>
+<tbody id="oppBody"></tbody></table></div>
+<div class="card"><h3>Recent trades</h3>
+<table><thead><tr><th>Pair</th><th>Route</th><th>Spread</th><th>Size</th><th>Net</th><th>Status</th><th>Tx</th></tr></thead>
+<tbody id="tradesBody"></tbody></table></div>
+<div class="card"><h3>RPC</h3>
+<table><thead><tr><th>URL</th><th>Latency</th><th>Success</th><th>Fails</th></tr></thead>
+<tbody id="rpcBody"></tbody></table></div>
+<footer>Sharklet · refreshes every 3s</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);const start=Date.now();
+async function stats(){try{const d=await(await fetch('/api/stats')).json();
+$('today').textContent='$'+(d.today_pnl||0).toFixed(2);
+$('total').textContent='$'+(d.total_pnl||0).toFixed(2);
+$('trades').textContent=d.trades_today||0;
+$('rate').textContent=(d.success_rate||0).toFixed(1)+'%';
+$('wallet').textContent='$'+(d.wallet_usd||0).toFixed(2);
+$('mode').textContent=d.dry_run?'DRY RUN':'live';
+$('statusText').textContent=d.status||'hunting';}catch(e){}}
+async function trades(){try{const t=await(await fetch('/api/trades')).json();
+$('tradesBody').innerHTML=t.map(x=>`<tr><td>${x.pair||''}</td><td>${x.buy_dex}→${x.sell_dex}</td><td>${(x.spread_pct||0).toFixed(3)}%</td><td>$${(x.size_usd||0).toFixed(0)}</td><td class="${x.net_usd>0?'green':x.net_usd<0?'red':''}">${x.net_usd!=null?'$'+x.net_usd.toFixed(4):'—'}</td><td>${x.status}</td><td>${x.tx_hash?`<a style="color:#4facfe" target=_blank href="https://polygonscan.com/tx/${x.tx_hash}">tx</a>`:'—'}</td></tr>`).join('')||'';}catch(e){}}
+async function opps(){try{const t=await(await fetch('/api/opportunities')).json();
+$('oppBody').innerHTML=t.map(x=>`<tr><td>${x.pair}</td><td>${x.buy_dex}→${x.sell_dex}</td><td>${(x.spread_pct||0).toFixed(3)}%</td><td>$${(x.size_usd||0).toFixed(0)}</td><td>$${(x.predicted_net_usd||0).toFixed(4)}</td><td>${x.status}</td></tr>`).join('')||'<tr><td colspan=6 style="color:#444">Scanning…</td></tr>';}catch(e){}}
+async function rpc(){try{const t=await(await fetch('/api/rpc')).json();
+$('rpcBody').innerHTML=t.map(r=>`<tr><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${r.url}</td><td>${(r.latency_ms||0).toFixed(0)}ms</td><td>${((r.success_rate||0)*100).toFixed(0)}%</td><td>${r.consecutive_failures||0}</td></tr>`).join('');}catch(e){}}
+function up(){const s=Math.floor((Date.now()-start)/1000);$('uptime').textContent=String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor((s%3600)/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+stats();trades();opps();rpc();up();
+setInterval(stats,3000);setInterval(trades,3000);setInterval(opps,2000);setInterval(rpc,5000);setInterval(up,1000);
+</script></body></html>
